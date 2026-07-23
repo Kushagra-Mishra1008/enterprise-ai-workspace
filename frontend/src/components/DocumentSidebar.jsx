@@ -1,13 +1,19 @@
 import { useState, useEffect, useRef } from 'react'
-import { Box, Typography, Button, Card, CardActionArea, Stack, CircularProgress } from '@mui/material'
+import {
+  Box, Typography, Button, Card, CardActionArea, Stack, CircularProgress, IconButton,
+  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions,
+} from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import DescriptionIcon from '@mui/icons-material/Description'
+import DeleteIcon from '@mui/icons-material/Delete'
 import { apiRequest } from '../api.js'
 
 function DocumentSidebar({ selectedDocument, onSelectDocument }) {
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
+  const [deletingFilename, setDeletingFilename] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null) // doc pending confirmation
   const [error, setError] = useState('')
   const fileInputRef = useRef(null)
 
@@ -53,6 +59,40 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
     } finally {
       setUploading(false)
       e.target.value = ''
+    }
+  }
+
+  function handleDeleteClick(e, doc) {
+    e.stopPropagation() // don't trigger card selection
+    setDeleteTarget(doc)
+  }
+
+  function closeDeleteDialog() {
+    setDeleteTarget(null)
+  }
+
+  async function confirmDelete() {
+    const doc = deleteTarget
+    if (!doc) return
+
+    setDeletingFilename(doc.filename)
+    setError('')
+    setDeleteTarget(null) // close dialog immediately, spinner shows on the card
+
+    try {
+      await apiRequest(`/documents/${encodeURIComponent(doc.filename)}`, {
+        method: 'DELETE',
+      })
+
+      if (selectedDocument?.id === doc.id) {
+        onSelectDocument(null)
+      }
+
+      await loadDocuments()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeletingFilename(null)
     }
   }
 
@@ -113,6 +153,7 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
 
         {!loading && documents.map((doc) => {
           const isSelected = selectedDocument?.id === doc.id
+          const isDeleting = deletingFilename === doc.filename
           return (
             <Card
               key={doc.id}
@@ -122,11 +163,12 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
                 borderColor: isSelected ? 'info.main' : 'divider',
                 borderWidth: isSelected ? 2 : 1,
                 bgcolor: isSelected ? 'background.default' : 'background.paper',
+                position: 'relative',
               }}
             >
               <CardActionArea
                 onClick={() => onSelectDocument(doc)}
-                sx={{ p: 3, display: 'flex', alignItems: 'flex-start', gap: 2 }}
+                sx={{ p: 3, display: 'flex', alignItems: 'flex-start', gap: 2, pr: 6 }}
               >
                 <DescriptionIcon fontSize="small" color="action" sx={{ mt: 0.5 }} />
                 <Box sx={{ minWidth: 0 }}>
@@ -146,10 +188,36 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
                   </Typography>
                 </Box>
               </CardActionArea>
+
+              <IconButton
+                size="small"
+                onClick={(e) => handleDeleteClick(e, doc)}
+                disabled={isDeleting}
+                sx={{ position: 'absolute', top: 8, right: 8 }}
+                aria-label={`Delete ${doc.filename}`}
+              >
+                {isDeleting ? <CircularProgress size={16} /> : <DeleteIcon fontSize="small" />}
+              </IconButton>
             </Card>
           )
         })}
       </Stack>
+
+      {/* Delete confirmation dialog */}
+      <Dialog open={!!deleteTarget} onClose={closeDeleteDialog}>
+        <DialogTitle>Delete document?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to delete <strong>{deleteTarget?.filename}</strong>? This action can't be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeDeleteDialog}>Cancel</Button>
+          <Button onClick={confirmDelete} color="error" variant="contained">
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
 
     </Box>
   )

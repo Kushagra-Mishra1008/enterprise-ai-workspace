@@ -4,71 +4,67 @@ const theme = createTheme({
   palette: {
     mode: 'light',
     background: {
-      default: '#f7f9fb',
-      paper: '#ffffff',
+      default: '#F7F4EE', // warm cream page background
+      paper: '#FBFAF6',   // slightly lighter card surface
     },
     text: {
-      primary: '#191c1e',
-      secondary: '#45464d',
+      primary: '#2B2A26',   // warm charcoal
+      secondary: '#6F6B5F', // muted warm gray
     },
     primary: {
-      main: '#000000',
-      contrastText: '#ffffff',
+      main: '#7C8B6C', // sage green accent
+      contrastText: '#FBFAF6',
     },
     secondary: {
-      main: '#515f74',
-      contrastText: '#ffffff',
+      main: '#2B2A26', // dark "inverted" button variant from the swatch
+      contrastText: '#FBFAF6',
     },
-    // "Action Blue" — used sparingly for CTAs and active states
     info: {
-      main: '#2563eb',
-      contrastText: '#ffffff',
+      main: '#7C8B6C', // same sage — no separate accent needed in this theme
+      contrastText: '#FBFAF6',
     },
     error: {
-      main: '#ba1a1a',
+      main: '#BA1A1A',
       contrastText: '#ffffff',
     },
-    divider: '#c6c6cd',
+    divider: '#DEDACD', // hairline border color
   },
   shape: {
-    // design.md: "Soft Square" — 4px radius on buttons, inputs, cards
-    borderRadius: 4,
+    borderRadius: 6, // matches Stitch's corrected workspace screen
   },
-  spacing: 4, // design.md: 4px base spacing unit
+  spacing: 4,
   typography: {
-    fontFamily: 'Inter, sans-serif',
+    fontFamily: 'IBM Plex Sans, sans-serif',
     h1: {
-      fontFamily: 'Hanken Grotesk, sans-serif',
-      fontSize: '48px',
-      fontWeight: 700,
-      lineHeight: '56px',
+      fontFamily: 'IBM Plex Sans, sans-serif',
+      fontSize: '40px',
+      fontWeight: 500,
+      lineHeight: '48px',
       letterSpacing: '-0.02em',
     },
     h2: {
-      fontFamily: 'Hanken Grotesk, sans-serif',
+      fontFamily: 'IBM Plex Sans, sans-serif',
       fontSize: '24px',
-      fontWeight: 600,
+      fontWeight: 500,
       lineHeight: '32px',
-      letterSpacing: '-0.01em',
     },
     body1: {
-      fontFamily: 'Inter, sans-serif',
+      fontFamily: 'IBM Plex Sans, sans-serif',
       fontSize: '16px',
       fontWeight: 400,
       lineHeight: '24px',
     },
     body2: {
-      fontFamily: 'Inter, sans-serif',
+      fontFamily: 'IBM Plex Sans, sans-serif',
       fontSize: '18px',
       fontWeight: 400,
       lineHeight: '28px',
     },
-    // Used for metadata, labels, AI-generated snippet tags (per design.md)
     overline: {
-      fontFamily: 'JetBrains Mono, monospace',
-      fontSize: '12px',
-      fontWeight: 500,
-      lineHeight: '16px',
+      fontFamily: 'IBM Plex Mono, monospace',
+      fontSize: '11px',
+      fontWeight: 400,
+      lineHeight: '14px',
       letterSpacing: '0.05em',
       textTransform: 'none',
     },

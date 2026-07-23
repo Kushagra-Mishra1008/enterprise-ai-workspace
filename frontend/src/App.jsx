@@ -1,47 +1,71 @@
 import { useState, useEffect } from 'react'
-import { Box, AppBar, Toolbar, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { getToken } from './api.js'
 import LoginScreen from './components/LoginScreen.jsx'
+import TopBar from './components/TopBar.jsx'
 import DocumentSidebar from './components/DocumentSidebar.jsx'
+import WorkspaceTabs from './components/WorkspaceTabs.jsx'
 import ChatPanel from './components/ChatPanel.jsx'
+import SummaryTab from './components/SummaryTab.jsx'
+import TranslateTab from './components/TranslateTab.jsx'
+import SopTab from './components/SopTab.jsx'
 import PdfViewer from './components/PdfViewer.jsx'
+
+const TABS = ['Chat', 'Summary', 'Translate', 'SOP', 'Source']
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(!!getToken())
   const [selectedDocument, setSelectedDocument] = useState(null)
+  const [activeTab, setActiveTab] = useState('Chat')
 
   useEffect(() => {
     setIsLoggedIn(!!getToken())
   }, [])
 
+  // Reset back to the Chat tab whenever the selected document changes
+  useEffect(() => {
+    setActiveTab('Chat')
+  }, [selectedDocument?.id])
+
   if (!isLoggedIn) {
     return <LoginScreen onLoginSuccess={() => setIsLoggedIn(true)} />
   }
 
+  function renderTabContent() {
+    if (!selectedDocument) {
+      return (
+        <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Typography color="text.secondary">
+            Select a document from the sidebar to get started.
+          </Typography>
+        </Box>
+      )
+    }
+
+    switch (activeTab) {
+      case 'Chat':
+        return <ChatPanel selectedDocument={selectedDocument} />
+      case 'Summary':
+        return <SummaryTab selectedDocument={selectedDocument} />
+      case 'Translate':
+        return <TranslateTab selectedDocument={selectedDocument} />
+      case 'SOP':
+        return <SopTab selectedDocument={selectedDocument} />
+      case 'Source':
+        return <PdfViewer selectedDocument={selectedDocument} />
+      default:
+        return null
+    }
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+      <TopBar onLogout={() => setIsLoggedIn(false)} />
 
-      {/* Top nav bar */}
-      <AppBar
-        position="static"
-        color="inherit"
-        elevation={0}
-        sx={{ borderBottom: '1px solid', borderColor: 'divider' }}
-      >
-        <Toolbar>
-          <Typography variant="h2" sx={{ fontSize: '20px' }}>
-            Enterprise AI Workspace
-          </Typography>
-        </Toolbar>
-      </AppBar>
-
-      {/* 3-pane workspace */}
       <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-
-        {/* Left: document sidebar */}
         <Box
           sx={{
-            width: 280,
+            width: 256,
             flexShrink: 0,
             borderRight: '1px solid',
             borderColor: 'divider',
@@ -54,24 +78,15 @@ function App() {
           />
         </Box>
 
-        {/* Center: chat */}
-        <Box sx={{ flex: 1, overflow: 'hidden' }}>
-          <ChatPanel selectedDocument={selectedDocument} />
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <WorkspaceTabs
+            tabs={TABS}
+            activeTab={activeTab}
+            onChangeTab={setActiveTab}
+            disabled={!selectedDocument}
+          />
+          {renderTabContent()}
         </Box>
-
-        {/* Right: PDF viewer */}
-        <Box
-          sx={{
-            width: '35%',
-            flexShrink: 0,
-            borderLeft: '1px solid',
-            borderColor: 'divider',
-            overflow: 'hidden',
-          }}
-        >
-          <PdfViewer selectedDocument={selectedDocument} />
-        </Box>
-
       </Box>
     </Box>
   )
