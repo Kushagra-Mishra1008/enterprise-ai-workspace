@@ -1,14 +1,52 @@
-import { useState } from 'react'
-import { Box, Typography, TextField, IconButton, Chip, Avatar, CircularProgress } from '@mui/material'
+import { useState, useEffect } from 'react'
+import {
+  Box, Typography, TextField, IconButton, Chip, Avatar, CircularProgress,
+  Switch, FormControlLabel, Tooltip, Dialog, DialogTitle, DialogContent,
+  DialogContentText, DialogActions, Button,
+} from '@mui/material'
 import SendIcon from '@mui/icons-material/Send'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
+import DeleteSweepIcon from '@mui/icons-material/DeleteSweep'
 import { apiRequest } from '../api.js'
 
 function ChatPanel({ selectedDocument }) {
   const [messages, setMessages] = useState([])
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
+  const [loadingHistory, setLoadingHistory] = useState(false)
   const [error, setError] = useState('')
+  const [useQueryRewrite, setUseQueryRewrite] = useState(false)
+  const [clearDialogOpen, setClearDialogOpen] = useState(false)
+  const [clearing, setClearing] = useState(false)
+
+  useEffect(() => {
+    setMessages([])
+    setQuestion('')
+    setError('')
+
+    if (!selectedDocument) return
+
+    async function loadHistory() {
+      setLoadingHistory(true)
+      try {
+        const data = await apiRequest(`/chat/${encodeURIComponent(selectedDocument.filename)}/history`)
+        const loaded = (data.messages || []).map((m) => ({
+          id: m.id,
+          role: m.role,
+          text: m.content,
+          citation: m.citation,
+          rewrittenQuery: m.rewritten_query,
+        }))
+        setMessages(loaded)
+      } catch (err) {
+        // No history yet is expected for a document with no chat — not an error worth surfacing
+      } finally {
+        setLoadingHistory(false)
+      }
+    }
+
+    loadHistory()
+  }, [selectedDocument?.id])
 
   async function handleSend(e) {
     e.preventDefault()
@@ -26,6 +64,7 @@ function ChatPanel({ selectedDocument }) {
         body: JSON.stringify({
           filename: selectedDocument.filename,
           question: userMessage.text,
+          use_query_rewrite: useQueryRewrite,
         }),
       })
 
@@ -35,6 +74,7 @@ function ChatPanel({ selectedDocument }) {
         role: 'assistant',
         text: data.answer,
         citation: sourcePages.length ? `Page ${sourcePages.join(', ')}` : null,
+        rewrittenQuery: data.rewritten_query || null,
       }
       setMessages((prev) => [...prev, aiMessage])
     } catch (err) {
@@ -44,18 +84,69 @@ function ChatPanel({ selectedDocument }) {
     }
   }
 
+  async function confirmClearChat() {
+    if (!selectedDocument) return
+
+    setClearing(true)
+    try {
+      await apiRequest(`/chat/${encodeURIComponent(selectedDocument.filename)}/history`, {
+        method: 'DELETE',
+      })
+      setMessages([])
+      setClearDialogOpen(false)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setClearing(false)
+    }
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
       {/* Header */}
       <Box sx={{ px: 4, py: 3, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar sx={{ bgcolor: 'primary.main', width: 28, height: 28 }}>
-            <SmartToyIcon sx={{ fontSize: 16 }} />
-          </Avatar>
-          <Typography variant="h2" sx={{ fontSize: '16px' }}>
-            AI Assistant
-          </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Avatar sx={{ bgcolor: 'primary.main', width: 28, height: 28 }}>
+              <SmartToyIcon sx={{ fontSize: 16 }} />
+            </Avatar>
+            <Typography variant="h2" sx={{ fontSize: '16px' }}>
+              AI Assistant
+            </Typography>
+          </Box>
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Tooltip title="Rephrases your question with alternate wording before searching, which can improve results when your words don't exactly match the document's">
+              <FormControlLabel
+                control={
+                  <Switch
+                    size="small"
+                    checked={useQueryRewrite}
+                    onChange={(e) => setUseQueryRewrite(e.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="body2" color="text.secondary">
+                    Smart query rewriting
+                  </Typography>
+                }
+                sx={{ mr: 0 }}
+              />
+            </Tooltip>
+
+            <Tooltip title="Clear chat history for this document">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={() => setClearDialogOpen(true)}
+                  disabled={!selectedDocument || messages.length === 0}
+                >
+                  <DeleteSweepIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Box>
         </Box>
         {selectedDocument && (
           <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
@@ -72,13 +163,19 @@ function ChatPanel({ selectedDocument }) {
           </Typography>
         )}
 
-        {selectedDocument && messages.length === 0 && (
+        {selectedDocument && loadingHistory && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={20} />
+          </Box>
+        )}
+
+        {selectedDocument && !loadingHistory && messages.length === 0 && (
           <Typography variant="body2" color="text.secondary">
             Ask a question about "{selectedDocument.filename}" to get started.
           </Typography>
         )}
 
-        {messages.map((msg) => (
+        {!loadingHistory && messages.map((msg) => (
           <Box
             key={msg.id}
             sx={{
@@ -101,6 +198,17 @@ function ChatPanel({ selectedDocument }) {
               }}
             >
               <Typography variant="body1">{msg.text}</Typography>
+
+              {msg.rewrittenQuery && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block', mt: 1.5, fontStyle: 'italic' }}
+                >
+                  Searched as: "{msg.rewrittenQuery}"
+                </Typography>
+              )}
+
               {msg.citation && (
                 <Chip
                   label={msg.citation}
@@ -162,6 +270,22 @@ function ChatPanel({ selectedDocument }) {
           </IconButton>
         </Box>
       </Box>
+
+      {/* Clear chat confirmation */}
+      <Dialog open={clearDialogOpen} onClose={() => setClearDialogOpen(false)}>
+        <DialogTitle>Clear chat history?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            This will permanently delete the conversation for "{selectedDocument?.filename}". This action can't be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setClearDialogOpen(false)} disabled={clearing}>Cancel</Button>
+          <Button onClick={confirmClearChat} color="error" variant="contained" disabled={clearing}>
+            {clearing ? 'Clearing...' : 'Clear'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
     </Box>
   )

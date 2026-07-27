@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Box, Typography, TextField, Button, Alert } from '@mui/material'
+import { Box, Typography, TextField, Button, Alert, Link } from '@mui/material'
 import { apiRequest } from '../api.js'
 
 function LoginScreen({ onLoginSuccess }) {
+  const [isRegisterMode, setIsRegisterMode] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -14,6 +15,15 @@ function LoginScreen({ onLoginSuccess }) {
     setLoading(true)
 
     try {
+      if (isRegisterMode) {
+        // Create the account first
+        await apiRequest('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        })
+      }
+
+      // Whether we just registered or are logging in directly, get a token
       const data = await apiRequest('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
@@ -25,6 +35,11 @@ function LoginScreen({ onLoginSuccess }) {
     } finally {
       setLoading(false)
     }
+  }
+
+  function toggleMode() {
+    setIsRegisterMode((prev) => !prev)
+    setError('')
   }
 
   return (
@@ -53,7 +68,7 @@ function LoginScreen({ onLoginSuccess }) {
           Enterprise AI Workspace
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-          Sign in to continue
+          {isRegisterMode ? 'Create an account to get started' : 'Sign in to continue'}
         </Typography>
 
         {error && (
@@ -77,9 +92,14 @@ function LoginScreen({ onLoginSuccess }) {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          sx={{ mb: 4 }}
+          sx={{ mb: 1 }}
           required
         />
+        {isRegisterMode && (
+          <Typography variant="caption" color="text.secondary" sx={{ mb: 3, display: 'block' }}>
+            Use at least 8 characters.
+          </Typography>
+        )}
 
         <Button
           type="submit"
@@ -87,10 +107,23 @@ function LoginScreen({ onLoginSuccess }) {
           variant="contained"
           color="primary"
           disabled={loading}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 1, mt: isRegisterMode ? 1 : 4, mb: 2 }}
         >
-          {loading ? 'Signing in...' : 'Sign In'}
+          {loading
+            ? isRegisterMode
+              ? 'Creating account...'
+              : 'Signing in...'
+            : isRegisterMode
+              ? 'Create Account'
+              : 'Sign In'}
         </Button>
+
+        <Typography variant="body2" color="text.secondary" align="center">
+          {isRegisterMode ? 'Already have an account?' : "Don't have an account?"}{' '}
+          <Link component="button" type="button" onClick={toggleMode} underline="hover">
+            {isRegisterMode ? 'Sign in' : 'Register'}
+          </Link>
+        </Typography>
       </Box>
     </Box>
   )

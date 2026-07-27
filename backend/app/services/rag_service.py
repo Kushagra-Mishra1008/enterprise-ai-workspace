@@ -1,42 +1,74 @@
 import os
+import tempfile
+import chromadb
 from dotenv import load_dotenv
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import SentenceTransformerEmbeddings
+from langchain_huggingface import HuggingFaceEndpointEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_groq import ChatGroq
+from app.services.storage_service import file_exists, download_file
 
 load_dotenv()
 
-# Initialize embedding model and LLM once, reuse across requests
-embedding_model = SentenceTransformerEmbeddings(model_name="all-MiniLM-L6-v2")
+# Embeddings now run on Hugging Face's hosted servers instead of loading
+# the model (and PyTorch) into this process — keeps memory usage low,
+# which matters on free-tier hosting with limited RAM.
+embedding_model = HuggingFaceEndpointEmbeddings(
+    model="sentence-transformers/all-MiniLM-L6-v2",
+    task="feature-extraction",
+    huggingfacehub_api_token=os.getenv("HUGGINGFACEHUB_API_TOKEN"),
+)
+
 llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 
-UPLOAD_DIR = "data"
-CHROMA_DIR = "chroma_store"  # where embeddings get saved to disk
+# Chroma Cloud client — one client created at startup and reused everywhere.
+chroma_client = chromadb.CloudClient(
+    tenant=os.getenv("CHROMA_TENANT"),
+    database=os.getenv("CHROMA_DATABASE"),
+    api_key=os.getenv("CHROMA_API_KEY"),
+)
+
+
+def _load_pdf_text(user_id: int, filename: str) -> str:
+    """
+    Downloads the PDF from B2 to a temporary local file (PyPDFLoader needs
+    an actual file path, not just bytes in memory), reads its text, then
+    deletes the temp file — B2 stays the permanent home, this is just a
+    brief local copy used only for processing.
+    """
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp_path = tmp.name
+
+    try:
+        download_file(user_id, filename, tmp_path)
+        loader = PyPDFLoader(tmp_path)
+        documents = loader.load()
+        return documents
+    finally:
+        os.remove(tmp_path)
+
 
 def get_or_create_vectorstore(filename: str, user_id: int) -> Chroma:
     """
-    If this document has already been embedded, load it from disk.
-    If not, embed it now and save it to disk for next time.
+    If this document has already been embedded (collection already has
+    vectors in it on Chroma Cloud), just connect to it. If not, download
+    it from B2, embed it, and upload the vectors to Chroma Cloud.
     """
     collection_name = f"user_{user_id}_doc_{filename.replace('.', '_')}"
-    persist_path = os.path.join(CHROMA_DIR, collection_name)
 
-    if os.path.exists(persist_path):
-        # Already embedded — just load from disk, skip all the heavy work
-        print(f"  Loading existing embeddings for '{filename}' from disk...")
+    existing_collection = chroma_client.get_or_create_collection(name=collection_name)
+
+    if existing_collection.count() > 0:
+        print(f"  Loading existing embeddings for '{filename}' from Chroma Cloud...")
         return Chroma(
+            client=chroma_client,
             collection_name=collection_name,
             embedding_function=embedding_model,
-            persist_directory=persist_path,
         )
     else:
-        # First time seeing this document — embed and save
-        print(f"  First time processing '{filename}' — embedding and saving to disk...")
-        pdf_path = os.path.join(UPLOAD_DIR, str(user_id), filename)
-        loader = PyPDFLoader(pdf_path)
-        documents = loader.load()
+        print(f"  First time processing '{filename}' — embedding and uploading to Chroma Cloud...")
+        documents = _load_pdf_text(user_id, filename)
 
         splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
         chunks = splitter.split_documents(documents)
@@ -45,25 +77,21 @@ def get_or_create_vectorstore(filename: str, user_id: int) -> Chroma:
             documents=chunks,
             embedding=embedding_model,
             collection_name=collection_name,
-            persist_directory=persist_path,
+            client=chroma_client,
         )
         return vectorstore
 
 
 def get_answer(filename: str, question: str, user_id: int) -> dict:
-    pdf_path = os.path.join(UPLOAD_DIR, str(user_id), filename)
-
-    if not os.path.exists(pdf_path):
-        raise FileNotFoundError(f"File '{filename}' not found in data folder.")
+    if not file_exists(user_id, filename):
+        raise FileNotFoundError(f"File '{filename}' not found.")
 
     vectorstore = get_or_create_vectorstore(filename, user_id)
 
-    # Retrieve relevant chunks
     results_with_scores = vectorstore.similarity_search_with_score(question, k=4)
     relevant_chunks = [doc for doc, score in results_with_scores]
     context_text = "\n\n---\n\n".join(doc.page_content for doc in relevant_chunks)
 
-    # Ask the LLM
     prompt = f"""Answer the question based only on the following context. If the answer isn't in the context, say so.
 
 Context:
@@ -84,13 +112,10 @@ Answer:"""
 
 
 def generate_document_output(filename: str, user_id: int, mode: str, target_language: str = None) -> dict:
-    pdf_path = os.path.join(UPLOAD_DIR, str(user_id), filename)
+    if not file_exists(user_id, filename):
+        raise FileNotFoundError(f"File '{filename}' not found.")
 
-    if not os.path.exists(pdf_path):
-        raise FileNotFoundError(f"File '{filename}' not found in data folder.")
-
-    loader = PyPDFLoader(pdf_path)
-    documents = loader.load()
+    documents = _load_pdf_text(user_id, filename)
     full_text = "\n\n".join(doc.page_content for doc in documents)
 
     if mode == "summarize":

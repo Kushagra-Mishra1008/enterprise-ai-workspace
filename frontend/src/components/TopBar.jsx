@@ -9,7 +9,7 @@ import HistoryIcon from '@mui/icons-material/History'
 import LogoutIcon from '@mui/icons-material/Logout'
 import { clearToken } from '../api.js'
 
-function TopBar({ onLogout, onOpenActivityLog }) {
+function TopBar({ onLogout, onOpenActivityLog, searchQuery, onSearchChange }) {
   const [anchorEl, setAnchorEl] = useState(null)
   const open = Boolean(anchorEl)
 
@@ -43,19 +43,23 @@ function TopBar({ onLogout, onOpenActivityLog }) {
       <TextField
         placeholder="Search documents"
         size="small"
+        value={searchQuery}
+        onChange={(e) => onSearchChange(e.target.value)}
         sx={{ ml: 'auto', width: 280 }}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon fontSize="small" color="action" />
-            </InputAdornment>
-          ),
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" color="action" />
+              </InputAdornment>
+            ),
+          },
         }}
       />
 
       <IconButton onClick={handleAvatarClick} sx={{ ml: 1 }}>
         <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main', fontSize: 14 }}>
-            <PersonIcon fontSize="small" />
+          <PersonIcon fontSize="small" />
         </Avatar>
       </IconButton>
 

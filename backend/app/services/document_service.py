@@ -1,10 +1,9 @@
-import os
 from datetime import datetime
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from app.database import Document, GeneratedContent
-
-UPLOAD_DIR = "data"
+from app.database import Document, GeneratedContent, ChatMessage
+from app.services.rag_service import chroma_client
+from app.services.storage_service import delete_file, rename_file
 
 def register_document(db: Session, filename: str, size_bytes: int, user_id: int) -> dict:
     existing = db.query(Document).filter(
@@ -37,13 +36,56 @@ def delete_document(db: Session, filename: str, user_id: int) -> bool:
     if not doc:
         return False
 
-    file_path = os.path.join(UPLOAD_DIR, str(user_id), filename)
-    if os.path.exists(file_path):
-        os.remove(file_path)
+    db.query(GeneratedContent).filter(
+        GeneratedContent.document_id == doc.id
+    ).delete()
+    db.query(ChatMessage).filter(
+        ChatMessage.document_id == doc.id
+    ).delete()
+
+    delete_file(user_id, filename)
 
     db.delete(doc)
     db.commit()
     return True
+
+def rename_document(db: Session, old_filename: str, new_filename: str, user_id: int) -> dict:
+    """
+    Returns a dict like {"status": "ok", "document": {...}} on success,
+    {"status": "not_found"} if the original doc doesn't exist for this user,
+    or {"status": "conflict"} if the user already has a doc with the new name.
+    """
+    doc = db.query(Document).filter(
+        Document.filename == old_filename,
+        Document.user_id == user_id,
+    ).first()
+    if not doc:
+        return {"status": "not_found"}
+
+    if old_filename == new_filename:
+        return {"status": "ok", "document": _to_dict(doc)}
+
+    conflict = db.query(Document).filter(
+        Document.filename == new_filename,
+        Document.user_id == user_id,
+    ).first()
+    if conflict:
+        return {"status": "conflict"}
+
+    rename_file(user_id, old_filename, new_filename)
+
+    old_collection_name = f"user_{user_id}_doc_{old_filename.replace('.', '_')}"
+    new_collection_name = f"user_{user_id}_doc_{new_filename.replace('.', '_')}"
+    try:
+        collection = chroma_client.get_collection(name=old_collection_name)
+        collection.modify(name=new_collection_name)
+    except Exception:
+        pass
+
+    doc.filename = new_filename
+    db.commit()
+    db.refresh(doc)
+    return {"status": "ok", "document": _to_dict(doc)}
 
 def get_document_by_filename(db: Session, filename: str, user_id: int) -> Document | None:
     return db.query(Document).filter(
@@ -89,8 +131,6 @@ def save_generated_content(db: Session, document_id: int, mode: str, content: st
     try:
         db.commit()
     except IntegrityError:
-        # Another request beat us to it between our check and our insert.
-        # Roll back this failed insert and update the row it created instead.
         db.rollback()
         existing = db.query(GeneratedContent).filter(
             GeneratedContent.document_id == document_id,
@@ -101,6 +141,49 @@ def save_generated_content(db: Session, document_id: int, mode: str, content: st
             existing.content = content
             existing.generated_at = datetime.utcnow()
             db.commit()
+
+def save_chat_message(
+    db: Session,
+    document_id: int,
+    role: str,
+    content: str,
+    citation: str = None,
+    rewritten_query: str = None,
+) -> None:
+    message = ChatMessage(
+        document_id=document_id,
+        role=role,
+        content=content,
+        citation=citation,
+        rewritten_query=rewritten_query,
+    )
+    db.add(message)
+    db.commit()
+
+def get_chat_history(db: Session, document_id: int) -> list:
+    messages = (
+        db.query(ChatMessage)
+        .filter(ChatMessage.document_id == document_id)
+        .order_by(ChatMessage.created_at.asc())
+        .all()
+    )
+    return [
+        {
+            "id": m.id,
+            "role": m.role,
+            "content": m.content,
+            "citation": m.citation,
+            "rewritten_query": m.rewritten_query,
+            "created_at": m.created_at.isoformat() if m.created_at else None,
+        }
+        for m in messages
+    ]
+
+def clear_chat_history(db: Session, document_id: int) -> None:
+    db.query(ChatMessage).filter(
+        ChatMessage.document_id == document_id
+    ).delete()
+    db.commit()
 
 def _to_dict(doc: Document) -> dict:
     return {

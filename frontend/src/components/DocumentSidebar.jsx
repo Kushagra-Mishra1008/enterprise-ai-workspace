@@ -1,19 +1,24 @@
 import { useState, useEffect, useRef } from 'react'
 import {
   Box, Typography, Button, Card, CardActionArea, Stack, CircularProgress, IconButton,
-  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions,
+  Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, TextField,
 } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import DescriptionIcon from '@mui/icons-material/Description'
 import DeleteIcon from '@mui/icons-material/Delete'
+import EditIcon from '@mui/icons-material/Edit'
 import { apiRequest } from '../api.js'
 
-function DocumentSidebar({ selectedDocument, onSelectDocument }) {
+function DocumentSidebar({ selectedDocument, onSelectDocument, searchQuery = '' }) {
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [deletingFilename, setDeletingFilename] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null) // doc pending confirmation
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [renameTarget, setRenameTarget] = useState(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [renameError, setRenameError] = useState('')
+  const [renaming, setRenaming] = useState(false)
   const [error, setError] = useState('')
   const fileInputRef = useRef(null)
 
@@ -63,7 +68,7 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
   }
 
   function handleDeleteClick(e, doc) {
-    e.stopPropagation() // don't trigger card selection
+    e.stopPropagation()
     setDeleteTarget(doc)
   }
 
@@ -77,7 +82,7 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
 
     setDeletingFilename(doc.filename)
     setError('')
-    setDeleteTarget(null) // close dialog immediately, spinner shows on the card
+    setDeleteTarget(null)
 
     try {
       await apiRequest(`/documents/${encodeURIComponent(doc.filename)}`, {
@@ -95,6 +100,60 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
       setDeletingFilename(null)
     }
   }
+
+  function handleRenameClick(e, doc) {
+    e.stopPropagation()
+    setRenameTarget(doc)
+    setRenameValue(doc.filename)
+    setRenameError('')
+  }
+
+  function closeRenameDialog() {
+    setRenameTarget(null)
+    setRenameValue('')
+    setRenameError('')
+  }
+
+  async function confirmRename() {
+    const doc = renameTarget
+    if (!doc) return
+
+    const trimmed = renameValue.trim()
+    if (!trimmed) {
+      setRenameError('Filename cannot be empty.')
+      return
+    }
+    if (!trimmed.endsWith('.pdf')) {
+      setRenameError('Filename must end with .pdf')
+      return
+    }
+
+    setRenaming(true)
+    setRenameError('')
+
+    try {
+      const data = await apiRequest(`/documents/${encodeURIComponent(doc.filename)}/rename`, {
+        method: 'PATCH',
+        body: JSON.stringify({ new_filename: trimmed }),
+      })
+
+      if (selectedDocument?.id === doc.id) {
+        onSelectDocument(data.document)
+      }
+
+      setRenameTarget(null)
+      setRenameValue('')
+      await loadDocuments()
+    } catch (err) {
+      setRenameError(err.message)
+    } finally {
+      setRenaming(false)
+    }
+  }
+
+  const filteredDocuments = documents.filter((doc) =>
+    doc.filename.toLowerCase().includes(searchQuery.trim().toLowerCase())
+  )
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -145,13 +204,13 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
           </Typography>
         )}
 
-        {!loading && !error && documents.length === 0 && (
+        {!loading && !error && filteredDocuments.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            No documents uploaded yet.
+            {searchQuery ? 'No documents match your search.' : 'No documents uploaded yet.'}
           </Typography>
         )}
 
-        {!loading && documents.map((doc) => {
+        {!loading && filteredDocuments.map((doc) => {
           const isSelected = selectedDocument?.id === doc.id
           const isDeleting = deletingFilename === doc.filename
           return (
@@ -168,7 +227,7 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
             >
               <CardActionArea
                 onClick={() => onSelectDocument(doc)}
-                sx={{ p: 3, display: 'flex', alignItems: 'flex-start', gap: 2, pr: 6 }}
+                sx={{ p: 3, display: 'flex', alignItems: 'flex-start', gap: 2, pr: 10 }}
               >
                 <DescriptionIcon fontSize="small" color="action" sx={{ mt: 0.5 }} />
                 <Box sx={{ minWidth: 0 }}>
@@ -189,15 +248,23 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
                 </Box>
               </CardActionArea>
 
-              <IconButton
-                size="small"
-                onClick={(e) => handleDeleteClick(e, doc)}
-                disabled={isDeleting}
-                sx={{ position: 'absolute', top: 8, right: 8 }}
-                aria-label={`Delete ${doc.filename}`}
-              >
-                {isDeleting ? <CircularProgress size={16} /> : <DeleteIcon fontSize="small" />}
-              </IconButton>
+              <Box sx={{ position: 'absolute', top: 4, right: 4, display: 'flex' }}>
+                <IconButton
+                  size="small"
+                  onClick={(e) => handleRenameClick(e, doc)}
+                  aria-label={`Rename ${doc.filename}`}
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+                <IconButton
+                  size="small"
+                  onClick={(e) => handleDeleteClick(e, doc)}
+                  disabled={isDeleting}
+                  aria-label={`Delete ${doc.filename}`}
+                >
+                  {isDeleting ? <CircularProgress size={16} /> : <DeleteIcon fontSize="small" />}
+                </IconButton>
+              </Box>
             </Card>
           )
         })}
@@ -215,6 +282,30 @@ function DocumentSidebar({ selectedDocument, onSelectDocument }) {
           <Button onClick={closeDeleteDialog}>Cancel</Button>
           <Button onClick={confirmDelete} color="error" variant="contained">
             Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Rename dialog */}
+      <Dialog open={!!renameTarget} onClose={closeRenameDialog}>
+        <DialogTitle>Rename document</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            fullWidth
+            margin="dense"
+            label="Filename"
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            error={!!renameError}
+            helperText={renameError || ' '}
+            disabled={renaming}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeRenameDialog} disabled={renaming}>Cancel</Button>
+          <Button onClick={confirmRename} variant="contained" disabled={renaming}>
+            {renaming ? 'Saving...' : 'Save'}
           </Button>
         </DialogActions>
       </Dialog>

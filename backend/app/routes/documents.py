@@ -1,7 +1,7 @@
 import os
-import shutil
+import io
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.database import get_db, User
@@ -9,21 +9,27 @@ from app.services.document_service import (
     register_document,
     list_documents,
     delete_document,
+    rename_document,
     get_document_by_filename,
     get_cached_generated_content,
     save_generated_content,
 )
 from app.services.rag_service import generate_document_output
+from app.services.workflow_graph import run_summarize_translate_sop
+from app.services.storage_service import upload_file, get_file_bytes, file_exists
 from app.auth import get_current_user
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-UPLOAD_DIR = "data"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-
 class GenerateRequest(BaseModel):
     mode: str
     target_language: str | None = None
+
+class RenameRequest(BaseModel):
+    new_filename: str
+
+class WorkflowRequest(BaseModel):
+    target_language: str
 
 @router.post("/upload")
 async def upload_document(
@@ -34,15 +40,13 @@ async def upload_document(
     if not file.filename.endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
 
-    user_dir = os.path.join(UPLOAD_DIR, str(current_user.id))
-    os.makedirs(user_dir, exist_ok=True)
+    # Read the file into memory once so we can both measure its size
+    # and upload it, without needing to touch local disk at all
+    file_bytes = await file.read()
+    size = len(file_bytes)
 
-    save_path = os.path.join(user_dir, file.filename)
+    upload_file(current_user.id, file.filename, io.BytesIO(file_bytes))
 
-    with open(save_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    size = os.path.getsize(save_path)
     doc = register_document(db=db, filename=file.filename, size_bytes=size, user_id=current_user.id)
 
     return {
@@ -68,15 +72,40 @@ def remove_document(
         raise HTTPException(status_code=404, detail="Document not found.")
     return {"status": "deleted", "filename": filename}
 
+@router.patch("/{filename}/rename")
+def rename_document_route(
+    filename: str,
+    request: RenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not request.new_filename.endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Filename must end with .pdf")
+
+    result = rename_document(
+        db=db,
+        old_filename=filename,
+        new_filename=request.new_filename,
+        user_id=current_user.id,
+    )
+
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if result["status"] == "conflict":
+        raise HTTPException(status_code=409, detail="A document with that name already exists.")
+
+    return {"status": "renamed", "document": result["document"]}
+
 @router.get("/{filename}/file")
 def get_document_file(
     filename: str,
     current_user: User = Depends(get_current_user),
 ):
-    file_path = os.path.join(UPLOAD_DIR, str(current_user.id), filename)
-    if not os.path.exists(file_path):
+    if not file_exists(current_user.id, filename):
         raise HTTPException(status_code=404, detail="File not found.")
-    return FileResponse(file_path, media_type="application/pdf", filename=filename)
+
+    file_bytes = get_file_bytes(current_user.id, filename)
+    return Response(content=file_bytes, media_type="application/pdf")
 
 @router.post("/{filename}/generate")
 def generate(
@@ -130,3 +159,21 @@ def get_generated(
         raise HTTPException(status_code=404, detail="No cached result yet.")
 
     return cached
+
+@router.post("/{filename}/workflow")
+def run_workflow(
+    filename: str,
+    request: WorkflowRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        result = run_summarize_translate_sop(
+            filename=filename,
+            user_id=current_user.id,
+            target_language=request.target_language,
+        )
+        return result
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
