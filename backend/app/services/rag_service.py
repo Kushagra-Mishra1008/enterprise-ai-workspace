@@ -4,7 +4,7 @@ import chromadb
 from dotenv import load_dotenv
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEndpointEmbeddings
+from app.services.hf_embeddings import HFRouterEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_groq import ChatGroq
 from app.services.storage_service import file_exists, download_file
@@ -14,10 +14,8 @@ load_dotenv()
 # Embeddings now run on Hugging Face's hosted servers instead of loading
 # the model (and PyTorch) into this process — keeps memory usage low,
 # which matters on free-tier hosting with limited RAM.
-embedding_model = HuggingFaceEndpointEmbeddings(
-    model="sentence-transformers/all-MiniLM-L6-v2",
-    task="feature-extraction",
-    huggingfacehub_api_token=os.getenv("HUGGINGFACEHUB_API_TOKEN"),
+embedding_model = HFRouterEmbeddings(
+    api_token=os.getenv("HUGGINGFACEHUB_API_TOKEN"),
 )
 
 llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
