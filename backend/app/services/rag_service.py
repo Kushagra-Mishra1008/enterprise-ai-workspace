@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import chromadb
 from dotenv import load_dotenv
@@ -28,6 +29,18 @@ chroma_client = chromadb.CloudClient(
 )
 
 
+def _sanitize_for_collection_name(filename: str) -> str:
+    """
+    ChromaDB collection names must be 3-512 characters from [a-zA-Z0-9._-],
+    starting and ending with an alphanumeric character. Filenames can contain
+    spaces, parentheses, etc. — this swaps every disallowed character to an
+    underscore (which IS allowed) so any filename produces a valid name.
+    """
+    sanitized = filename.replace(".", "_")
+    sanitized = re.sub(r"[^a-zA-Z0-9._-]", "_", sanitized)
+    return sanitized
+
+
 def _load_pdf_text(user_id: int, filename: str) -> str:
     """
     Downloads the PDF from B2 to a temporary local file (PyPDFLoader needs
@@ -53,7 +66,7 @@ def get_or_create_vectorstore(filename: str, user_id: int) -> Chroma:
     vectors in it on Chroma Cloud), just connect to it. If not, download
     it from B2, embed it, and upload the vectors to Chroma Cloud.
     """
-    collection_name = f"user_{user_id}_doc_{filename.replace('.', '_')}"
+    collection_name = f"user_{user_id}_doc_{_sanitize_for_collection_name(filename)}"
 
     existing_collection = chroma_client.get_or_create_collection(name=collection_name)
 
