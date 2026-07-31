@@ -28,9 +28,12 @@ Base = declarative_base()
 # Document table
 class Document(Base):
     __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("user_id", "filename", name="uq_user_filename"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    filename = Column(String(255), unique=True, nullable=False)
+    filename = Column(String(255), nullable=False)
     uploaded_at = Column(DateTime, default=datetime.utcnow)
     size_bytes = Column(Integer)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)

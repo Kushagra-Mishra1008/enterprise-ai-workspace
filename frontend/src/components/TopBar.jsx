@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Box, Toolbar, Typography, TextField, InputAdornment, IconButton,
+  Toolbar, Typography, TextField, InputAdornment, IconButton,
   Avatar, Menu, MenuItem, ListItemIcon, ListItemText, Divider,
 } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
@@ -29,14 +29,15 @@ function TopBar({ onLogout, onOpenActivityLog, searchQuery, onSearchChange }) {
 
   return (
     <Toolbar
-      sx={{
+      sx={(theme) => ({
         borderBottom: '1px solid',
         borderColor: 'divider',
-        bgcolor: 'background.paper',
+        ...theme.glass,
         gap: 3,
-      }}
+        height: 64,
+      })}
     >
-      <Typography variant="h2" sx={{ fontSize: '20px' }}>
+      <Typography variant="h2" sx={{ fontWeight: 700 }}>
         Enterprise Workspace
       </Typography>
 
@@ -45,12 +46,20 @@ function TopBar({ onLogout, onOpenActivityLog, searchQuery, onSearchChange }) {
         size="small"
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}
-        sx={{ ml: 'auto', width: 280 }}
+        sx={{
+          ml: 'auto',
+          width: 320,
+          '& .MuiOutlinedInput-root': {
+            bgcolor: (theme) => theme.palette.tones.surfaceContainerHigh,
+            borderRadius: '8px',
+          },
+          '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
+        }}
         slotProps={{
           input: {
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon fontSize="small" color="action" />
+                <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
               </InputAdornment>
             ),
           },
@@ -58,7 +67,7 @@ function TopBar({ onLogout, onOpenActivityLog, searchQuery, onSearchChange }) {
       />
 
       <IconButton onClick={handleAvatarClick} sx={{ ml: 1 }}>
-        <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main', fontSize: 14 }}>
+        <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.dark', color: (theme) => theme.palette.tones.onPrimaryContainer, fontSize: 14 }}>
           <PersonIcon fontSize="small" />
         </Avatar>
       </IconButton>

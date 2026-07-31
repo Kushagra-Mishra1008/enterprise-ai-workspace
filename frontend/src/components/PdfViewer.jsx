@@ -64,7 +64,8 @@ function PdfViewer({ selectedDocument }) {
           alignItems: 'center',
           justifyContent: 'space-between',
           px: 3,
-          py: 2,
+          height: 40,
+          bgcolor: 'background.default',
           borderBottom: '1px solid',
           borderColor: 'divider',
         }}
@@ -73,15 +74,15 @@ function PdfViewer({ selectedDocument }) {
           <IconButton size="small" onClick={handlePrev} disabled={pageNumber <= 1}>
             <ChevronLeftIcon fontSize="small" />
           </IconButton>
-          <Typography variant="overline" color="text.secondary">
-            {numPages ? `Page ${pageNumber} of ${numPages}` : '—'}
+          <Typography variant="overline" sx={{ color: 'text.secondary', textTransform: 'none' }}>
+            Page <Box component="span" sx={{ color: 'text.primary', fontWeight: 700 }}>{pageNumber}</Box> of {numPages || '—'}
           </Typography>
           <IconButton size="small" onClick={handleNext} disabled={!numPages || pageNumber >= numPages}>
             <ChevronRightIcon fontSize="small" />
           </IconButton>
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
           <IconButton size="small" onClick={() => setScale((s) => Math.max(0.5, s - 0.1))}>
             <ZoomOutIcon fontSize="small" />
           </IconButton>
@@ -92,14 +93,14 @@ function PdfViewer({ selectedDocument }) {
       </Box>
 
       <Box
-        sx={{
+        sx={(theme) => ({
           flex: 1,
           overflow: 'auto',
           display: 'flex',
           justifyContent: 'center',
-          bgcolor: 'background.default',
+          bgcolor: theme.palette.tones.surfaceContainerLowest,
           py: 4,
-        }}
+        })}
       >
         {loading && <CircularProgress size={24} sx={{ mt: 4 }} />}
 
@@ -112,11 +113,10 @@ function PdfViewer({ selectedDocument }) {
         {!loading && !error && fileUrl && (
           <Box
             sx={{
-              bgcolor: 'background.paper',
-              border: '1px solid',
-              borderColor: 'divider',
-              boxShadow: 'none',
+              bgcolor: '#fff',
+              p: 2,
               height: 'fit-content',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.5), 0 0 20px rgba(45,90,67,0.1)',
             }}
           >
             <Document

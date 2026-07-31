@@ -33,8 +33,24 @@ function ActivityLog({ open, onClose }) {
   }, [open])
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Login activity</DialogTitle>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="md"
+      fullWidth
+      slotProps={{
+        paper: {
+          sx: (theme) => ({
+            bgcolor: theme.palette.tones.surfaceContainerLow,
+            backgroundImage: 'none',
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: '16px',
+          }),
+        },
+      }}
+    >
+      <DialogTitle sx={{ fontFamily: 'Inter, sans-serif', fontWeight: 700 }}>Login activity</DialogTitle>
       <DialogContent>
         {loading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
@@ -59,16 +75,16 @@ function ActivityLog({ open, onClose }) {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Date &amp; time</TableCell>
-                  <TableCell>IP address</TableCell>
-                  <TableCell>Device / browser</TableCell>
+                  <TableCell sx={{ color: 'primary.light', fontWeight: 700, fontSize: '11px', letterSpacing: '0.06em', textTransform: 'uppercase', borderColor: 'divider' }}>Status</TableCell>
+                  <TableCell sx={{ color: 'primary.light', fontWeight: 700, fontSize: '11px', letterSpacing: '0.06em', textTransform: 'uppercase', borderColor: 'divider' }}>Date & time</TableCell>
+                  <TableCell sx={{ color: 'primary.light', fontWeight: 700, fontSize: '11px', letterSpacing: '0.06em', textTransform: 'uppercase', borderColor: 'divider' }}>IP address</TableCell>
+                  <TableCell sx={{ color: 'primary.light', fontWeight: 700, fontSize: '11px', letterSpacing: '0.06em', textTransform: 'uppercase', borderColor: 'divider' }}>Device / browser</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {activity.map((log) => (
-                  <TableRow key={log.id}>
-                    <TableCell>
+                  <TableRow key={log.id} sx={{ '&:hover': { bgcolor: (theme) => theme.palette.tones.surfaceContainer } }}>
+                    <TableCell sx={{ borderColor: 'divider' }}>
                       {log.success ? (
                         <Chip
                           icon={<CheckCircleIcon fontSize="small" />}
@@ -87,16 +103,17 @@ function ActivityLog({ open, onClose }) {
                         />
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell sx={{ borderColor: 'divider' }}>
                       {log.attempted_at ? new Date(log.attempted_at).toLocaleString() : '—'}
                     </TableCell>
-                    <TableCell>{log.ip_address || '—'}</TableCell>
+                    <TableCell sx={{ borderColor: 'divider' }}>{log.ip_address || '—'}</TableCell>
                     <TableCell
                       sx={{
                         maxWidth: 240,
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
+                        borderColor: 'divider',
                       }}
                     >
                       {log.user_agent || '—'}

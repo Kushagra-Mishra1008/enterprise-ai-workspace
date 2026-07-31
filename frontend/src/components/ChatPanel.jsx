@@ -108,8 +108,8 @@ function ChatPanel({ selectedDocument }) {
       <Box sx={{ px: 4, py: 3, borderBottom: '1px solid', borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Avatar sx={{ bgcolor: 'primary.main', width: 28, height: 28 }}>
-              <SmartToyIcon sx={{ fontSize: 16 }} />
+            <Avatar sx={{ bgcolor: 'primary.dark', width: 32, height: 32, borderRadius: '8px' }}>
+              <SmartToyIcon sx={{ fontSize: 18, color: 'primary.main' }} />
             </Avatar>
             <Typography variant="h2" sx={{ fontSize: '16px' }}>
               AI Assistant
@@ -149,7 +149,10 @@ function ChatPanel({ selectedDocument }) {
           </Box>
         </Box>
         {selectedDocument && (
-          <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+          <Typography
+            variant="overline"
+            sx={{ display: 'block', mt: 1, color: 'primary.light', textTransform: 'none', letterSpacing: 0 }}
+          >
             Chatting about: {selectedDocument.filename}
           </Typography>
         )}
@@ -183,16 +186,24 @@ function ChatPanel({ selectedDocument }) {
               maxWidth: '75%',
             }}
           >
-            <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+            <Typography
+              variant="overline"
+              sx={{ display: 'block', mb: 1, color: 'text.secondary', textAlign: msg.role === 'user' ? 'right' : 'left' }}
+            >
               {msg.role === 'user' ? 'YOU' : 'AI ASSISTANT'}
             </Typography>
             <Box
-              sx={{
-                bgcolor: msg.role === 'user' ? 'primary.main' : 'background.paper',
-                color: msg.role === 'user' ? 'primary.contrastText' : 'text.primary',
-                border: msg.role === 'user' ? 'none' : '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
+              sx={(theme) => msg.role === 'user' ? {
+                background: 'linear-gradient(135deg, #2d5a43 0%, #1e3d2d 100%)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                borderRadius: '16px 4px 16px 16px',
+                color: theme.palette.text.primary,
+                px: 3,
+                py: 2,
+              } : {
+                ...theme.glass,
+                borderRadius: '4px 16px 16px 16px',
+                color: theme.palette.text.primary,
                 px: 3,
                 py: 2,
               }}
@@ -213,13 +224,16 @@ function ChatPanel({ selectedDocument }) {
                 <Chip
                   label={msg.citation}
                   size="small"
-                  sx={{
+                  sx={(theme) => ({
                     mt: 2,
-                    fontFamily: 'JetBrains Mono, monospace',
+                    fontFamily: 'monospace',
                     fontSize: '11px',
-                    bgcolor: 'info.main',
-                    color: 'info.contrastText',
-                  }}
+                    fontWeight: 700,
+                    bgcolor: 'primary.dark',
+                    color: theme.palette.tones.onPrimaryContainer,
+                    border: '1px solid',
+                    borderColor: 'primary.main',
+                  })}
                 />
               )}
             </Box>
@@ -245,26 +259,35 @@ function ChatPanel({ selectedDocument }) {
         onSubmit={handleSend}
         sx={{ px: 4, py: 3, borderTop: '1px solid', borderColor: 'divider' }}
       >
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={(theme) => ({ ...theme.glass, borderRadius: '12px', position: 'relative', display: 'flex', alignItems: 'center' })}>
           <TextField
             fullWidth
-            size="small"
+            variant="standard"
             placeholder={selectedDocument ? 'Ask a question about this document...' : 'Select a document first...'}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             disabled={!selectedDocument || asking}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1 } }}
+            slotProps={{ input: { disableUnderline: true } }}
+            sx={{ '& .MuiInputBase-root': { px: 3, py: 2, pr: 7 } }}
           />
           <IconButton
             type="submit"
             disabled={!selectedDocument || asking || !question.trim()}
-            sx={{
-              bgcolor: 'primary.main',
-              color: 'primary.contrastText',
-              borderRadius: 1,
-              '&:hover': { bgcolor: 'primary.main', opacity: 0.85 },
-              '&.Mui-disabled': { bgcolor: 'action.disabledBackground' },
-            }}
+            sx={(theme) => ({
+              position: 'absolute',
+              right: 8,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: 36,
+              height: 36,
+              color: '#fff',
+              ...theme.gradients.primaryButton,
+              '&:hover': { ...theme.gradients.primaryButton, filter: 'brightness(1.1)' },
+              '&.Mui-disabled': {
+                background: theme.palette.tones.surfaceContainerHigh,
+                color: theme.palette.text.secondary,
+              },
+            })}
           >
             <SendIcon fontSize="small" />
           </IconButton>
@@ -272,7 +295,21 @@ function ChatPanel({ selectedDocument }) {
       </Box>
 
       {/* Clear chat confirmation */}
-      <Dialog open={clearDialogOpen} onClose={() => setClearDialogOpen(false)}>
+      <Dialog
+        open={clearDialogOpen}
+        onClose={() => setClearDialogOpen(false)}
+        slotProps={{
+          paper: {
+            sx: (theme) => ({
+              bgcolor: theme.palette.tones.surfaceContainerLow,
+              backgroundImage: 'none',
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: '16px',
+            }),
+          },
+        }}
+      >
         <DialogTitle>Clear chat history?</DialogTitle>
         <DialogContent>
           <DialogContentText>

@@ -9,9 +9,9 @@ import ChatPanel from './components/ChatPanel.jsx'
 import SummaryTab from './components/SummaryTab.jsx'
 import TranslateTab from './components/TranslateTab.jsx'
 import SopTab from './components/SopTab.jsx'
+import WorkflowTab from './components/WorkflowTab.jsx'
 import PdfViewer from './components/PdfViewer.jsx'
 import ActivityLog from './components/ActivityLog.jsx'
-import WorkflowTab from './components/WorkflowTab.jsx'
 
 const TABS = ['Chat', 'Summary', 'Translate', 'SOP', 'Workflow', 'Source']
 
@@ -88,7 +88,7 @@ function App() {
       <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         <Box
           sx={{
-            width: 256,
+            width: 280,
             flexShrink: 0,
             borderRight: '1px solid',
             borderColor: 'divider',

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Box, Typography, TextField, Button, Alert, Link } from '@mui/material'
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { apiRequest } from '../api.js'
 
 function LoginScreen({ onLoginSuccess }) {
@@ -16,14 +17,12 @@ function LoginScreen({ onLoginSuccess }) {
 
     try {
       if (isRegisterMode) {
-        // Create the account first
         await apiRequest('/auth/register', {
           method: 'POST',
           body: JSON.stringify({ email, password }),
         })
       }
 
-      // Whether we just registered or are logging in directly, get a token
       const data = await apiRequest('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
@@ -42,6 +41,14 @@ function LoginScreen({ onLoginSuccess }) {
     setError('')
   }
 
+  const inputSx = (theme) => ({
+    '& .MuiOutlinedInput-root': {
+      bgcolor: theme.palette.tones.surfaceContainerHigh,
+      borderRadius: '8px',
+    },
+    '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
+  })
+
   return (
     <Box
       sx={{
@@ -50,23 +57,42 @@ function LoginScreen({ onLoginSuccess }) {
         alignItems: 'center',
         justifyContent: 'center',
         bgcolor: 'background.default',
+        position: 'relative',
+        overflow: 'hidden',
       }}
     >
+      {/* Atmospheric background blobs, matching the Translate screen */}
+      <Box sx={{ position: 'fixed', top: '20%', right: -80, width: 400, height: 400, bgcolor: 'primary.main', opacity: 0.06, filter: 'blur(120px)', borderRadius: '50%', pointerEvents: 'none' }} />
+      <Box sx={{ position: 'fixed', bottom: -80, left: -80, width: 400, height: 400, bgcolor: 'secondary.main', opacity: 0.06, filter: 'blur(150px)', borderRadius: '50%', pointerEvents: 'none' }} />
+
       <Box
         component="form"
         onSubmit={handleSubmit}
-        sx={{
-          width: 360,
+        sx={(theme) => ({
+          ...theme.glass,
+          width: 400,
           p: 6,
-          bgcolor: 'background.paper',
-          border: '1px solid',
-          borderColor: 'divider',
-          borderRadius: 1,
-        }}
+          borderRadius: '16px',
+          position: 'relative',
+          zIndex: 1,
+        })}
       >
-        <Typography variant="h2" sx={{ fontSize: '20px', mb: 1 }}>
-          Enterprise AI Workspace
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+          <Box
+            sx={(theme) => ({
+              width: 36,
+              height: 36,
+              borderRadius: '8px',
+              bgcolor: 'primary.dark',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            })}
+          >
+            <AutoAwesomeIcon sx={{ fontSize: 20, color: 'primary.main' }} />
+          </Box>
+          <Typography variant="h2">Enterprise Workspace</Typography>
+        </Box>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
           {isRegisterMode ? 'Create an account to get started' : 'Sign in to continue'}
         </Typography>
@@ -83,7 +109,7 @@ function LoginScreen({ onLoginSuccess }) {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          sx={{ mb: 3 }}
+          sx={{ mb: 3, ...inputSx }}
           required
         />
         <TextField
@@ -92,7 +118,7 @@ function LoginScreen({ onLoginSuccess }) {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          sx={{ mb: 1 }}
+          sx={{ mb: 1, ...inputSx }}
           required
         />
         {isRegisterMode && (
@@ -104,10 +130,20 @@ function LoginScreen({ onLoginSuccess }) {
         <Button
           type="submit"
           fullWidth
-          variant="contained"
-          color="primary"
+          disableElevation
           disabled={loading}
-          sx={{ borderRadius: 1, mt: isRegisterMode ? 1 : 4, mb: 2 }}
+          sx={(theme) => ({
+            ...theme.gradients.primaryButton,
+            color: '#fff',
+            borderRadius: 1,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            fontSize: '13px',
+            py: 1.3,
+            mt: isRegisterMode ? 1 : 4,
+            mb: 2,
+            '&:hover': { ...theme.gradients.primaryButton, filter: 'brightness(1.1)' },
+          })}
         >
           {loading
             ? isRegisterMode
@@ -120,7 +156,7 @@ function LoginScreen({ onLoginSuccess }) {
 
         <Typography variant="body2" color="text.secondary" align="center">
           {isRegisterMode ? 'Already have an account?' : "Don't have an account?"}{' '}
-          <Link component="button" type="button" onClick={toggleMode} underline="hover">
+          <Link component="button" type="button" onClick={toggleMode} underline="hover" sx={{ color: 'primary.main' }}>
             {isRegisterMode ? 'Sign in' : 'Register'}
           </Link>
         </Typography>

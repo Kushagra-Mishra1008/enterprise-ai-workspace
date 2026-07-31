@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import {
-  Box, Typography, Button, Card, CardActionArea, Stack, CircularProgress, IconButton,
+  Box, Typography, Button, CircularProgress, IconButton,
   Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, TextField,
 } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
@@ -156,20 +156,18 @@ function DocumentSidebar({ selectedDocument, onSelectDocument, searchQuery = '' 
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={(theme) => ({ display: 'flex', flexDirection: 'column', height: '100%', ...theme.glass })}>
 
       {/* Header block */}
-      <Box sx={{ p: 4, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Typography variant="h2" sx={{ fontSize: '18px' }}>
-          Enterprise
-        </Typography>
-        <Typography variant="overline" color="text.secondary">
+      <Box sx={{ p: 4, pb: 2 }}>
+        <Typography variant="h3">Enterprise</Typography>
+        <Typography variant="overline" color="text.secondary" sx={{ textTransform: 'none' }}>
           Document Intelligence
         </Typography>
       </Box>
 
       {/* Upload button */}
-      <Box sx={{ p: 4 }}>
+      <Box sx={{ px: 4, pb: 3 }}>
         <input
           type="file"
           accept="application/pdf"
@@ -179,19 +177,27 @@ function DocumentSidebar({ selectedDocument, onSelectDocument, searchQuery = '' 
         />
         <Button
           fullWidth
-          variant="contained"
-          color="primary"
-          startIcon={uploading ? <CircularProgress size={16} color="inherit" /> : <UploadFileIcon />}
+          disableElevation
           onClick={handleUploadClick}
           disabled={uploading}
-          sx={{ borderRadius: 1 }}
+          startIcon={uploading ? <CircularProgress size={16} sx={{ color: 'white' }} /> : <UploadFileIcon />}
+          sx={(theme) => ({
+            ...theme.gradients.primaryButton,
+            color: '#fff',
+            py: 1.5,
+            borderRadius: 1,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            fontSize: '13px',
+            '&:hover': { ...theme.gradients.primaryButton, filter: 'brightness(1.1)' },
+          })}
         >
           {uploading ? 'Uploading...' : 'Upload Document'}
         </Button>
       </Box>
 
-      {/* Document card list */}
-      <Stack spacing={2} sx={{ px: 4, pb: 4, overflowY: 'auto' }}>
+      {/* Document list */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, px: 2, pb: 4, overflowY: 'auto', flex: 1 }}>
         {loading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress size={24} />
@@ -199,13 +205,13 @@ function DocumentSidebar({ selectedDocument, onSelectDocument, searchQuery = '' 
         )}
 
         {!loading && error && (
-          <Typography variant="body2" color="error">
+          <Typography variant="body2" color="error" sx={{ px: 2 }}>
             {error}
           </Typography>
         )}
 
         {!loading && !error && filteredDocuments.length === 0 && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2 }}>
             {searchQuery ? 'No documents match your search.' : 'No documents uploaded yet.'}
           </Typography>
         )}
@@ -214,64 +220,76 @@ function DocumentSidebar({ selectedDocument, onSelectDocument, searchQuery = '' 
           const isSelected = selectedDocument?.id === doc.id
           const isDeleting = deletingFilename === doc.filename
           return (
-            <Card
+            <Box
               key={doc.id}
-              variant="outlined"
-              sx={{
+              onClick={() => onSelectDocument(doc)}
+              sx={(theme) => ({
+                p: 1.5,
                 borderRadius: 1,
-                borderColor: isSelected ? 'info.main' : 'divider',
-                borderWidth: isSelected ? 2 : 1,
-                bgcolor: isSelected ? 'background.default' : 'background.paper',
-                position: 'relative',
-              }}
+                cursor: 'pointer',
+                bgcolor: isSelected ? 'primary.dark' : 'transparent',
+                color: isSelected ? theme.palette.tones.onPrimaryContainer : theme.palette.text.secondary,
+                transition: 'background-color 0.15s',
+                '&:hover': {
+                  bgcolor: isSelected ? 'primary.dark' : theme.palette.tones.surfaceContainer,
+                },
+                '&:hover .doc-actions': { opacity: 1 },
+              })}
             >
-              <CardActionArea
-                onClick={() => onSelectDocument(doc)}
-                sx={{ p: 3, display: 'flex', alignItems: 'flex-start', gap: 2, pr: 10 }}
-              >
-                <DescriptionIcon fontSize="small" color="action" sx={{ mt: 0.5 }} />
-                <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+                  <DescriptionIcon fontSize="small" sx={{ flexShrink: 0 }} />
                   <Typography
-                    variant="body1"
-                    sx={{
-                      fontWeight: 500,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
+                    variant="body2"
+                    sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
                   >
                     {doc.filename}
                   </Typography>
-                  <Typography variant="overline" color="text.secondary">
-                    {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : ''}
-                  </Typography>
                 </Box>
-              </CardActionArea>
-
-              <Box sx={{ position: 'absolute', top: 4, right: 4, display: 'flex' }}>
-                <IconButton
-                  size="small"
-                  onClick={(e) => handleRenameClick(e, doc)}
-                  aria-label={`Rename ${doc.filename}`}
-                >
-                  <EditIcon fontSize="small" />
-                </IconButton>
-                <IconButton
-                  size="small"
-                  onClick={(e) => handleDeleteClick(e, doc)}
-                  disabled={isDeleting}
-                  aria-label={`Delete ${doc.filename}`}
-                >
-                  {isDeleting ? <CircularProgress size={16} /> : <DeleteIcon fontSize="small" />}
-                </IconButton>
+                <Box className="doc-actions" sx={{ display: 'flex', flexShrink: 0, opacity: isSelected ? 1 : 0, transition: 'opacity 0.15s' }}>
+                  <IconButton
+                    size="small"
+                    onClick={(e) => handleRenameClick(e, doc)}
+                    aria-label={`Rename ${doc.filename}`}
+                    sx={{ color: 'inherit' }}
+                  >
+                    <EditIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    onClick={(e) => handleDeleteClick(e, doc)}
+                    disabled={isDeleting}
+                    aria-label={`Delete ${doc.filename}`}
+                    sx={{ color: 'inherit' }}
+                  >
+                    {isDeleting ? <CircularProgress size={14} sx={{ color: 'inherit' }} /> : <DeleteIcon sx={{ fontSize: 16 }} />}
+                  </IconButton>
+                </Box>
               </Box>
-            </Card>
+              <Typography variant="caption" sx={{ opacity: 0.6, ml: 4.5, fontSize: '10px' }}>
+                {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : ''}
+              </Typography>
+            </Box>
           )
         })}
-      </Stack>
+      </Box>
 
       {/* Delete confirmation dialog */}
-      <Dialog open={!!deleteTarget} onClose={closeDeleteDialog}>
+      <Dialog
+        open={!!deleteTarget}
+        onClose={closeDeleteDialog}
+        slotProps={{
+          paper: {
+            sx: (theme) => ({
+              bgcolor: theme.palette.tones.surfaceContainerLow,
+              backgroundImage: 'none',
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: '16px',
+            }),
+          },
+        }}
+      >
         <DialogTitle>Delete document?</DialogTitle>
         <DialogContent>
           <DialogContentText>
@@ -287,7 +305,21 @@ function DocumentSidebar({ selectedDocument, onSelectDocument, searchQuery = '' 
       </Dialog>
 
       {/* Rename dialog */}
-      <Dialog open={!!renameTarget} onClose={closeRenameDialog}>
+      <Dialog
+        open={!!renameTarget}
+        onClose={closeRenameDialog}
+        slotProps={{
+          paper: {
+            sx: (theme) => ({
+              bgcolor: theme.palette.tones.surfaceContainerLow,
+              backgroundImage: 'none',
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: '16px',
+            }),
+          },
+        }}
+      >
         <DialogTitle>Rename document</DialogTitle>
         <DialogContent>
           <TextField

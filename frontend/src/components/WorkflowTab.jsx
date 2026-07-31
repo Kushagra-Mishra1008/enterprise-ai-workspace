@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Box, Typography, TextField, Button, CircularProgress, Paper, Divider,
+  Box, Typography, TextField, Button, CircularProgress,
 } from '@mui/material'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { apiRequest } from '../api.js'
@@ -31,10 +31,18 @@ function WorkflowTab({ selectedDocument }) {
     }
   }
 
+  const steps = result
+    ? [
+        { label: 'Summary (English)', text: result.summary },
+        { label: `Translated Summary (${result.target_language})`, text: result.translated_summary },
+        { label: `SOP (${result.target_language})`, text: result.sop },
+      ]
+    : []
+
   return (
     <Box sx={{ flex: 1, overflowY: 'auto', px: 4, py: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-        <AutoAwesomeIcon color="primary" fontSize="small" />
+        <AutoAwesomeIcon sx={{ color: 'primary.main', fontSize: 20 }} />
         <Typography variant="h2" sx={{ fontSize: '16px' }}>
           Summarize → Translate → SOP
         </Typography>
@@ -51,14 +59,28 @@ function WorkflowTab({ selectedDocument }) {
           value={targetLanguage}
           onChange={(e) => setTargetLanguage(e.target.value)}
           disabled={running}
-          sx={{ width: 240 }}
+          sx={(theme) => ({
+            width: 240,
+            '& .MuiOutlinedInput-root': {
+              bgcolor: theme.palette.tones.surfaceContainerLowest,
+              borderRadius: '8px',
+            },
+          })}
         />
         <Button
-          variant="contained"
           onClick={handleRun}
           disabled={running || !targetLanguage.trim()}
-          startIcon={running ? <CircularProgress size={16} color="inherit" /> : <AutoAwesomeIcon />}
-          sx={{ borderRadius: 1 }}
+          startIcon={running ? <CircularProgress size={16} sx={{ color: 'white' }} /> : <AutoAwesomeIcon />}
+          sx={(theme) => ({
+            ...theme.gradients.primaryButton,
+            color: '#fff',
+            borderRadius: 1,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            fontSize: '13px',
+            px: 3,
+            '&:hover': { ...theme.gradients.primaryButton, filter: 'brightness(1.1)' },
+          })}
         >
           {running ? 'Running (this takes a bit)...' : 'Run Workflow'}
         </Button>
@@ -72,35 +94,37 @@ function WorkflowTab({ selectedDocument }) {
 
       {result && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <Paper variant="outlined" sx={{ p: 3, borderRadius: 1 }}>
-            <Typography variant="overline" color="text.secondary">
-              Step 1 — Summary (English)
-            </Typography>
-            <Divider sx={{ my: 1.5 }} />
-            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-              {result.summary}
-            </Typography>
-          </Paper>
-
-          <Paper variant="outlined" sx={{ p: 3, borderRadius: 1 }}>
-            <Typography variant="overline" color="text.secondary">
-              Step 2 — Translated Summary ({result.target_language})
-            </Typography>
-            <Divider sx={{ my: 1.5 }} />
-            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-              {result.translated_summary}
-            </Typography>
-          </Paper>
-
-          <Paper variant="outlined" sx={{ p: 3, borderRadius: 1 }}>
-            <Typography variant="overline" color="text.secondary">
-              Step 3 — SOP ({result.target_language})
-            </Typography>
-            <Divider sx={{ my: 1.5 }} />
-            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-              {result.sop}
-            </Typography>
-          </Paper>
+          {steps.map((step, i) => (
+            <Box
+              key={step.label}
+              sx={(theme) => ({ ...theme.glass, borderRadius: '16px', p: 3, position: 'relative' })}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                <Box
+                  sx={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: '50%',
+                    bgcolor: 'primary.dark',
+                    color: 'primary.main',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {i + 1}
+                </Box>
+                <Typography variant="overline" sx={{ color: 'primary.light', textTransform: 'none', letterSpacing: 0, fontWeight: 700 }}>
+                  {step.label}
+                </Typography>
+              </Box>
+              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>
+                {step.text}
+              </Typography>
+            </Box>
+          ))}
         </Box>
       )}
     </Box>
